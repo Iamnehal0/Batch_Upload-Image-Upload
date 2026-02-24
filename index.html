@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>CSV Upload Demo</title>
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-button active" id="tabCsv">Batch Upload</button>
+      <button class="tab-button" id="tabImage">Image Upload</button>
+    </div>
+
+    <h1 id="pageTitle">Upload CSV File</h1>
+
+    <div id="csvSection">
+      <form id="uploadForm">
+        <div class="upload-area" id="uploadArea">
+          <div class="upload-icon">📁</div>
+          <p>Drag & drop a CSV file here or</p>
+          <label for="fileInput" class="upload-btn" id="chooseBtn" style="width:auto; display:inline-block; padding:10px 18px;">Choose File</label>
+          <input type="file" id="fileInput" name="file" accept=".csv" />
+
+          <div class="file-list" id="fileList" style="display:none; margin-top:18px;">
+            <div class="file-item">
+              <span class="file-name" id="fileName"></span>
+              <span class="file-size" id="fileSize"></span>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="upload-btn" id="submitBtn" disabled>Upload</button>
+      </form>
+    </div>
+
+    <div id="imageSection" style="display:none;">
+      <form id="imageForm">
+        <div class="upload-area" id="imageArea">
+          <div class="upload-icon">🖼️</div>
+          <p>Select or drop an image file here</p>
+          <label for="imageInput" class="upload-btn" style="width:auto; display:inline-block; padding:10px 18px;">Choose Image</label>
+          <input type="file" id="imageInput" name="image" accept="image/*" />
+
+          <div class="file-list" id="imagePreviewWrap" style="display:none; margin-top:18px;">
+            <div class="file-item">
+              <img id="imagePreview" src="" alt="preview" style="max-height:120px; border-radius:6px;" />
+              <span class="file-name" id="imageName" style="margin-left:12px"></span>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="upload-btn" id="imageSubmitBtn" disabled>Upload Image</button>
+      </form>
+    </div>
+
+    <h2 style="margin-top:24px;">Server Response:</h2>
+    <pre id="response"></pre>
+  </div>
+
+  <script>
+    const form = document.getElementById("uploadForm");
+    const responseBox = document.getElementById("response");
+    const fileInput = document.getElementById("fileInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const fileList = document.getElementById("fileList");
+    const fileName = document.getElementById("fileName");
+    const fileSize = document.getElementById("fileSize");
+
+    fileInput.addEventListener("change", () => {
+      if (!fileInput.files.length) {
+        submitBtn.disabled = true;
+        fileList.style.display = 'none';
+        return;
+      }
+
+      const f = fileInput.files[0];
+      fileName.textContent = f.name;
+      fileSize.textContent = Math.round(f.size / 1024) + ' KB';
+      fileList.style.display = 'block';
+      submitBtn.disabled = false;
+    });
+
+    // Allow clicking the upload area to open file picker
+    const uploadArea = document.getElementById('uploadArea');
+    uploadArea.addEventListener('click', () => fileInput.click());
+
+    // Drag & drop UX
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.classList.add('dragover');
+    });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileInput.dispatchEvent(new Event('change'));
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      if (!fileInput.files.length) {
+        alert("Please select a CSV file first!");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        const res = await fetch("http://localhost:3000/upload-csv", {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await res.json();
+        responseBox.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        responseBox.textContent = "Error: " + err;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Tab switching between CSV and Image upload
+    const tabCsv = document.getElementById('tabCsv');
+    const tabImage = document.getElementById('tabImage');
+    const pageTitle = document.getElementById('pageTitle');
+    const csvSection = document.getElementById('csvSection');
+    const imageSection = document.getElementById('imageSection');
+
+    function showCsv() {
+      tabCsv.classList.add('active');
+      tabImage.classList.remove('active');
+      csvSection.style.display = '';
+      imageSection.style.display = 'none';
+      pageTitle.textContent = 'Upload CSV File';
+      responseBox.textContent = '';
+    }
+
+    function showImage() {
+      tabCsv.classList.remove('active');
+      tabImage.classList.add('active');
+      csvSection.style.display = 'none';
+      imageSection.style.display = '';
+      pageTitle.textContent = 'Upload Image';
+      responseBox.textContent = '';
+    }
+
+    tabCsv.addEventListener('click', showCsv);
+    tabImage.addEventListener('click', showImage);
+
+    // Image upload handling
+    const imageForm = document.getElementById('imageForm');
+    const imageInput = document.getElementById('imageInput');
+    const imageSubmitBtn = document.getElementById('imageSubmitBtn');
+    const imagePreviewWrap = document.getElementById('imagePreviewWrap');
+    const imagePreview = document.getElementById('imagePreview');
+    const imageName = document.getElementById('imageName');
+    const imageArea = document.getElementById('imageArea');
+
+    imageInput.addEventListener('change', () => {
+      if (!imageInput.files.length) {
+        imageSubmitBtn.disabled = true;
+        imagePreviewWrap.style.display = 'none';
+        imagePreview.src = '';
+        imageName.textContent = '';
+        return;
+      }
+
+      const f = imageInput.files[0];
+      imageName.textContent = f.name;
+      const url = URL.createObjectURL(f);
+      imagePreview.src = url;
+      imagePreviewWrap.style.display = 'block';
+      imageSubmitBtn.disabled = false;
+      // revoke URL later when not needed
+      imagePreview.onload = () => URL.revokeObjectURL(url);
+    });
+
+    imageArea.addEventListener('click', () => imageInput.click());
+    imageArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      imageArea.classList.add('dragover');
+    });
+    imageArea.addEventListener('dragleave', () => imageArea.classList.remove('dragover'));
+    imageArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      imageArea.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        imageInput.files = e.dataTransfer.files;
+        imageInput.dispatchEvent(new Event('change'));
+      }
+    });
+
+    imageForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!imageInput.files.length) {
+        alert('Please choose an image first');
+        return;
+      }
+      imageSubmitBtn.disabled = true;
+      const fd = new FormData();
+      fd.append('image', imageInput.files[0]);
+
+      try {
+        const res = await fetch('http://localhost:3000/upload-image', {
+          method: 'POST',
+          body: fd
+        });
+        const data = await res.json();
+        responseBox.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        responseBox.textContent = 'Error: ' + err;
+      } finally {
+        imageSubmitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
